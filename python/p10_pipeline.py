@@ -11,7 +11,7 @@ class Pipeline:
         self.history = []
         self.steps = [*steps]
 
-    def process(self, text):
+    def process(self, text) -> str:
         for step in self.steps:
             text = step.clean(text)
         self.history.append(text)
