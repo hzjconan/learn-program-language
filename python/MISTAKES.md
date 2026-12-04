@@ -151,3 +151,11 @@ Message 声明 content，但构造函数及两处断言都写 contebt，原断�
 ## M37 · pytest.raises块内的后续断言不可达（A09）
 
 测试把`assert len(calls) == 1`或result断言放在`pytest.raises`块内`asyncio.run`之后；预期异常抛出时这些断言不会执行，测试全绿却没有验证目标。用户把请求次数断言移到块外、删除死断言和误导入后18项仍通过。后续异常路径测试应区分“异常本身”与“异常后的外部状态”断言位置。见 [A09](notes/A09.md)。
+
+## M38 · 把GIL误说成线程在所有意义上不能同时执行（A10）
+
+原答“多个线程并不能同时被执行”。在CPython 3.12同一解释器中，准确结论是同一时刻通常只有一个线程持有GIL并执行Python字节码；线程仍可同时等待IO或sleep，某些C扩展也可能释放GIL并在C层并行。纯Python CPU循环不能利用多核，并不等于线程对象在所有意义上不能同时存在或推进。见 [A10](notes/A10.md)。
+
+## M39 · 把process模式lambda失败归因于闭包值（A10）
+
+原答lambda不能用于process模式是因为会绑定闭包里的values。题中lambda并未捕获values；真正原因是进程池需要pickle callable，函数通常按模块名和qualified name序列化引用，局部lambda没有稳定可导入路径，实际报`AttributeError: Can't get local object ... <lambda>`。闭包捕获状态也可能导致序列化问题，但不是该例直接原因。见 [A10](notes/A10.md)。
