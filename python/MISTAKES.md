@@ -159,3 +159,19 @@ Message 声明 content，但构造函数及两处断言都写 contebt，原断�
 ## M39 · 把process模式lambda失败归因于闭包值（A10）
 
 原答lambda不能用于process模式是因为会绑定闭包里的values。题中lambda并未捕获values；真正原因是进程池需要pickle callable，函数通常按模块名和qualified name序列化引用，局部lambda没有稳定可导入路径，实际报`AttributeError: Can't get local object ... <lambda>`。闭包捕获状态也可能导致序列化问题，但不是该例直接原因。见 [A10](notes/A10.md)。
+
+## M40 · return_exceptions不吞掉对gather本身的取消（A11）
+
+原答整批取消时“这个await返回包含CancelledError的列表”。return_exceptions=True可以收集单个子任务的取消，但gather本身被取消时向未完成子任务传播取消，await抛CancelledError。随后单独取消B的变式，用户修正为A结果、CancelledError实例、C结果；最终外层期限复测准确指出外层产生TimeoutError。见[A11](notes/A11.md)。
+
+## M41 · 结果字段正确不等于实际调用正确（A11）
+
+初期测试只断言attempts=1，未记录实际调用；还在空prompt时直接返回success并填attempts=1，实际零调用。另将外层prompt保存再比较，无法证明模型收到正确参数。修订为模型内部记录计数及received_requests，独立设置模型输出，确认普通/空输出都实际调用一次。恢复与耗尽测试继续核对实际次数及结果次数，均通过。见[A11](notes/A11.md)。
+
+## M42 · 未await的同步等待无法覆盖目标取消阶段（A11）
+
+原测试start_1.wait()及asyncio.wait_for(...)未await，出现2条RuntimeWarning；额度验证没有执行，Task可能尚未开始就被取消。后续排队取消测试也在create_task后立即cancel，未覆盖等待额度。用户补await、用Event确认模型已开始，排队场景用sleep(0)让Task进入等待，并在事件循环仍运行时核对清理及额度。最终对应测试通过。见[A11](notes/A11.md)，调度机制同时回访M28。
+
+## M43 · 对正在取消清理的Task再次cancel（A11）
+
+原run_batch finally对所有not done子任务再次cancel。独立实验让A立即清理、B异步清理，发现首次gather已传播取消，B又被finally重复取消，清理中断。用户加强原整批取消测试并修订为只对未完成且cancelling()==0的任务发送取消，再await收集所有本批任务。71项A11及全套257项通过；临时恢复旧条件后加强测试按预期失败。cancelling用于观察取消请求，cancelled只有最终以取消结束时才为True。见[A11](notes/A11.md)。
