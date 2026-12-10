@@ -108,7 +108,11 @@ Message 声明 content，但构造函数及两处断言都写 contebt，原断�
 
 原预测 print(list(g)) 的一段输出是20、end，漏掉恢复后的 between，也未把20写成列表。yield 20 只向 list 提供元素；list 会继续索取到耗尽，期间先打印 between 和 end，之后返回 [20]，外层 print 最后才打印列表。用户修订完整输出并正确解释 end 为何先出现；主练习按批产出与惰性读取验证通过。A05 两级生成器变式又漏写 print(next(stream)) 的外层 A 输出，教师指出内部 keep A 与外层 A 属于不同打印后，用户补齐完整输出并解释 list 收集片段的过程，修订通过；增量事件与中途失败预测也通过。见 [A04](notes/A04.md)、[A05](notes/A05.md)。
 
+A12异步变式回访：原输出漏外层print产生的Py，随后又多写单独A。yield不隐式打印，必须定位消费者实际print语句；教师批改后，正常及部分事件测试正确验证delta内容与顺序。见[A12](notes/A12.md)。
+
 ## M27 · break 退出循环不等于关闭生成器（A05）
+
+A12异步变式回访：原输出把close放在inside前，后正确复述break只退出async for，退出async with触发aclose。异步finally的await由作用域退出等待完成。提前关闭及消费者异常测试通过，最终DeepSeek消费者异常复测也正确区分响应关闭、client复用及不发done。见[A12](notes/A12.md)。
 
 原预测 open、piece A、close、inside、outside，并回答 close 在 break 时打印。break 只退出 for，仍需执行 with 内的 inside；离开 with 时 closing 才调用生成器close，执行finally打印close。用户修订输出为 open、piece A、inside、close、outside，并正确解释两层作用域。用户独立测试实际验证提前退出 closing 后来源关闭且没有预读；最终改为消费者抛 ValueError，用户正确预测 delta、source closed、caught，且不会产出后续片段或done，清理链复测通过。见 [A05](notes/A05.md)。
 
@@ -175,3 +179,15 @@ Message 声明 content，但构造函数及两处断言都写 contebt，原断�
 ## M43 · 对正在取消清理的Task再次cancel（A11）
 
 原run_batch finally对所有not done子任务再次cancel。独立实验让A立即清理、B异步清理，发现首次gather已传播取消，B又被finally重复取消，清理中断。用户加强原整批取消测试并修订为只对未完成且cancelling()==0的任务发送取消，再await收集所有本批任务。71项A11及全套257项通过；临时恢复旧条件后加强测试按预期失败。cancelling用于观察取消请求，cancelled只有最终以取消结束时才为True。见[A11](notes/A11.md)。
+
+## M44 · 内层await暂停不等于外层等待完成（A12）
+
+用户追问认为source执行sleep(0)会让main继续到paused及aclose，因此不理解Py为何输出。实际main仍等待anext，sleep暂停同一Task的嵌套等待链；恢复后source先yield Py，anext才完成，main才能打印并继续。已讲解、后续按需读取及取消等待测试通过。见[A12](notes/A12.md)。
+
+## M45 · 返回标注不能把协程变成异步生成器（A12）
+
+首轮model_chunks主体没有yield，却标注AsyncGenerator，并直接await iter_sse_data(...)。异步生成器应async for逐项消费，主体实际含yield才决定函数种类；Any未导入还导致模块收集失败。用户补导入、用aclosing/async for消费并yield文本后修正，后续HTTP及实际DeepSeek两种模式通过。见[A12](notes/A12.md)。
+
+## M46 · JSON解析成功不等于得到目标文本（A12）
+
+二轮HTTP适配仅检查text存在、yield原chunk，未校验顶层对象或字段类型，且缺少DONE的EOF会正常结束。修订为dict/str校验、yield解析后的正文、无DONE抛协议异常；用户补坏JSON语法用例及独立设计15项DeepSeek结构边界测试。专项45项通过，两种真实短调用及最终资源所有权复测通过。见[A12](notes/A12.md)。
